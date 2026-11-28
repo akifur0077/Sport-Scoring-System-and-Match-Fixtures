@@ -7,6 +7,11 @@ create and manage their own match.
 Everything is served from a local **Node.js + Express** server with a **SQLite** database, so
 there is no external database to install and no frontend build step.
 
+### Try it online
+
+**https://foothub-match-center.embarko.app** — browse live scores, fixtures, standings and team
+profiles without signing up. Log in only when you want to create or manage a match.
+
 ### Project documents
 
 - [`docs/SRS.md`](docs/SRS.md) — Software Requirements Specification (SRS)
@@ -48,7 +53,10 @@ standings, and an admin account. Nothing else is required.
 - Browse **7 competitions**, each with its official logo:
   La Liga, Premier League, Champions League, Bundesliga, Serie A, Ligue 1, and World Cup 2026.
 - Filter matches by **All**, **Live**, **Upcoming**, or **Finished**.
-- See live scores, current match time, goal scorers, venue, and kickoff date/time on every card.
+- See a scoreboard-style card: team names on the left and right, the score and match time in the
+  middle, and every goal or card listed **under the team it belongs to**.
+- Yellow and red cards appear as coloured badges beside the player's name.
+- Check the venue and kickoff date/time at a glance on every card.
 - Open any match for the full picture:
   - match statistics (possession, shots, fouls, cards)
   - the goal/card timeline
@@ -74,6 +82,7 @@ For a match you created, the **Manage** button lets you:
 
 - set the match to **Upcoming**, **Live**, or **Finished**
 - add goals, yellow cards, and red cards with the player name and minute
+- see each event instantly under the correct team name, with a coloured badge for yellow/red cards
 - remove events
 - see the score and timeline update immediately
 
@@ -313,17 +322,21 @@ real SMTP account.
 
 ## বাংলায় সংক্ষেপে
 
+অনলাইন ব্যবহার: **https://foothub-match-center.embarko.app** — ব্রাউজ করতে কোনো সাইনআপ লাগবে না।
+
 ১. `npm install` দিন (একবারই লাগবে)।
 ২. `npm start` দিয়ে সার্ভার চালু করুন, তারপর <http://localhost:3000> খুলুন।
 ৩. উপরের লিগ ট্যাব থেকে La Liga, Premier League, Champions League, Bundesliga, Serie A,
    Ligue 1 বা World Cup 2026 বেছে নিন।
 ৪. **All / Live / Upcoming / Finished** ফিল্টার দিয়ে ম্যাচ দেখুন; ম্যাচে ক্লিক করলে স্কোর,
-   ইভেন্ট, লাইনআপ ও পারফরম্যান্স রেটিং দেখা যাবে।
+   গোল বা কার্ড যে দলের খেলোয়াড়ের হবে, তার নামের নিচে দেখাবে; হলুদ/লাল কার্ডের পাশে রঙিন ব্যাজ থাকবে।
+   ম্যাচে ক্লিক করলে স্কোর, ইভেন্ট, লাইনআপ ও পারফরম্যান্স রেটিং দেখা যাবে।
 ৫. অ্যাডমিন লগইন: `admin@foothub.com` / `admin123` — অ্যাডমিন যেকোনো ম্যাচ ম্যানেজ বা
    ডিলিট করতে পারে, Admin Panel-এ সব ইউজার দেখতে পারে এবং লাইভ সিমুলেশন চালু/বন্ধ করতে পারে।
 ৬. লগইন করা যেকোনো ইউজার নিজের ম্যাচ তৈরি করতে পারে — তারিখ, কিকঅফ সময়, ভেন্যু, রেফারি
    এবং Upcoming/Live স্ট্যাটাস দিয়ে। নতুন ম্যাচ Live বা Upcoming তালিকার সবার আগে আসে।
-৭. নিজের ম্যাচে গোল, হলুদ ও লাল কার্ড (খেলোয়াড়ের নাম ও মিনিটসহ) যোগ বা মুছে ফেলা যায়।
+৭. নিজের ম্যাচে গোল, হলুদ ও লাল কার্ড (খেলোয়াড়ের নাম ও মিনিটসহ) যোগ বা মুছে ফেলা যায়;
+    ইভেন্টগুলো যথাযথ দলের নামের নিচে দেখা যায়।
 ৮. প্রতিটি Live ম্যাচ **৯০ মিনিট** পর স্বয়ংক্রিয়ভাবে Finished হয়ে `FT` দেখায়।
    টেস্টের জন্য `MATCH_DURATION_MS` দিয়ে সময় কমানো যায়।
 ৯. রেজিস্ট্রেশনে নাম, ইমেইল, ফেভারিট ক্লাব (ড্রপডাউন) ও পাসওয়ার্ড দিতে হবে।
