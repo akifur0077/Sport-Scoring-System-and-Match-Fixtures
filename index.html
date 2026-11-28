@@ -872,6 +872,36 @@
     .event-main { flex: 1; font-size: 13px; font-weight: 600; }
     .event-meta { font-size: 11px; color: var(--sub); font-weight: 400; }
 
+    .event-badge {
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      border-radius: 20px; padding: 2px 8px; font-size: 10.5px; font-weight: 700;
+      margin-left: 6px; vertical-align: middle;
+    }
+    .event-badge.goal {
+      color: #4ade80; background: rgba(74,222,128,.12);
+      border: 1px solid rgba(74,222,128,.30);
+    }
+    .event-badge.yellow {
+      color: #fde047; background: rgba(234,179,8,.12);
+      border: 1px solid rgba(234,179,8,.30);
+    }
+    .event-badge.red {
+      color: #fca5a5; background: rgba(239,68,68,.12);
+      border: 1px solid rgba(239,68,68,.30);
+    }
+    .event-team-group {
+      background: rgba(255,255,255,.02); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px;
+    }
+    .event-team-heading {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 700; color: var(--text);
+      padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .event-team-heading img { width: 20px; height: 20px; object-fit: contain; }
+    .event-team-events { display: flex; flex-direction: column; gap: 8px; }
+    .event-empty { font-size: 11.5px; color: var(--sub); padding: 4px 2px; }
+
     /* ── ADMIN PANEL ─────────────────────────────── */
     .admin-stats {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));

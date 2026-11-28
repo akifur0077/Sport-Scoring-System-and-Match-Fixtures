@@ -683,6 +683,89 @@ function switchLineupTeam(side) {
   renderModalContent();
 }
 
+function eventVisual(type) {
+  if (type === 'goal') return { iconClass: 'event-icon goal', icon: 'fa-futbol', label: 'Goal' };
+  if (type === 'yellow') return { iconClass: 'event-icon yellow', icon: 'fa-square', label: 'Yellow card' };
+  return { iconClass: 'event-icon red', icon: 'fa-square', label: 'Red card' };
+}
+
+function eventBadge(type) {
+  if (type === 'goal') return `<span class="event-badge goal" title="Goal"><i class="fa-solid fa-futbol"></i> Goal</span>`;
+  if (type === 'yellow') return `<span class="event-badge yellow" title="Yellow card"><i class="fa-solid fa-square"></i> Yellow</span>`;
+  if (type === 'red') return `<span class="event-badge red" title="Red card"><i class="fa-solid fa-square"></i> Red</span>`;
+  return '';
+}
+
+/* Shows each event directly below the name of the team it belongs to. */
+function renderEventGroups(match, events, renderRow, emptyText) {
+  return [
+    { key: 'home', name: match.home, logo: match.homeLogo },
+    { key: 'away', name: match.away, logo: match.awayLogo }
+  ].map((side) => {
+    const rows = events.filter((item) => item.team === side.key);
+    return `
+      <div class="event-team-group">
+        <div class="event-team-heading">
+          <img src="${esc(side.logo)}" alt="" />
+          <span>${esc(side.name)}</span>
+          <span class="event-meta">${rows.length} ${rows.length === 1 ? 'event' : 'events'}</span>
+        </div>
+        <div class="event-team-events">
+          ${rows.length ? rows.map(renderRow).join('') : `<div class="event-empty">${emptyText}</div>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function timelineEventRow(event) {
+  const visual = eventVisual(event.type);
+  return `
+    <div class="event-row">
+      <span style="font-weight:700; color:var(--sub); min-width:42px;">${event.minute}'</span>
+      <span class="${visual.iconClass}"><i class="fa-solid ${visual.icon}"></i></span>
+      <span style="flex:1;"><strong>${esc(event.player)}</strong> ${eventBadge(event.type)}</span>
+    </div>
+  `;
+}
+
+function manageEventRow(event) {
+  const visual = eventVisual(event.type);
+  return `
+    <div class="event-row">
+      <span class="${visual.iconClass}"><i class="fa-solid ${visual.icon}"></i></span>
+      <div class="event-main"><strong>${esc(event.player)}</strong> ${eventBadge(event.type)}</div>
+      <span class="event-meta" style="color:var(--sub); font-size:12px;">${event.minute}'</span>
+      <button class="mini-btn danger" onclick="deleteEvent(${state.manageMatch.id}, ${event.id})" title="Remove event">Remove</button>
+    </div>
+  `;
+}
+
+function scorersGroupedHtml(match) {
+  const goals = match.timeline.filter((event) => event.type === 'goal');
+  if (!goals.length) return esc(match.scorers);
+  return ['home', 'away'].map((side) => {
+    const teamName = side === 'home' ? match.home : match.away;
+    const names = goals.filter((goal) => goal.team === side)
+      .map((goal) => `${esc(goal.player)} ${goal.minute}'`)
+      .join(', ');
+    return `<div><span style="color:var(--sub);">${esc(teamName)}:</span> ${names || '—'}</div>`;
+  }).join('');
+}
+
+async function refreshActiveMatchDetail() {
+  const id = state.activeMatchId;
+  if (!id || !document.getElementById('matchModal').classList.contains('open')) return;
+  try {
+    const { match } = await api(`/matches/${id}`);
+    if (state.activeMatchId !== id) return;
+    state.activeMatch = match;
+    renderModalContent();
+  } catch {
+    /* keep the existing detail view if the refresh fails */
+  }
+}
+
 function renderModalContent() {
   const m = state.activeMatch;
   if (!m) return;
@@ -702,7 +785,7 @@ function renderModalContent() {
     bodyHtml = `
       <div style="text-align:center; margin-bottom:20px;">
         <h2 style="font-size:36px; font-family:'Barlow Condensed';">${m.homeScore} - ${m.awayScore}</h2>
-        <div style="font-size:12px; color:var(--live); margin-bottom:6px;">${esc(m.scorers)}</div>
+        <div style="font-size:12px; color:var(--live); margin-bottom:6px; line-height:1.6;">${scorersGroupedHtml(m)}</div>
         <p style="color:var(--sub); font-size:12px;"><i class="fa-solid fa-location-dot" style="color:var(--accent-la);"></i> Stadium: ${esc(m.venue)} | Referee: ${esc(m.referee)}</p>
       </div>
       <div style="background:var(--card); padding:16px; border-radius:10px; display:flex; justify-content:space-around; text-align:center;">
@@ -711,36 +794,22 @@ function renderModalContent() {
       </div>
     `;
   } else if (state.matchTab === 'timeline') {
-    const events = m.timeline.map((event) => {
-      if (event.type === 'start') {
-        return `
-          <div style="background:var(--card); padding:10px 14px; border-radius:8px; display:flex; align-items:center; gap:12px;">
-            <span style="font-weight:700; color:var(--accent-la);">Match Started</span>
-            <span><i class="fa-solid fa-clock"></i> Live telemetry active</span>
-          </div>
-        `;
-      }
-      const teamName = event.team === 'home' ? m.home : m.away;
-      const iconClass = event.type === 'goal' ? 'event-icon goal' : event.type === 'yellow' ? 'event-icon yellow' : 'event-icon red';
-      const icon = event.type === 'goal' ? 'fa-futbol' : 'fa-square';
-      const label = event.type === 'goal' ? 'Goal' : event.type === 'yellow' ? 'Yellow card' : 'Red card';
-
-      return `
-        <div style="background:var(--card); padding:10px 14px; border-radius:8px; display:flex; align-items:center; gap:12px;">
-          <span style="font-weight:700; color:var(--sub); min-width:42px;">${event.min}'</span>
-          <span class="${iconClass}"><i class="fa-solid ${icon}"></i></span>
-          <span style="flex:1;"><strong>${esc(event.player)}</strong> <span class="event-meta">${label}</span></span>
-          <span style="font-size:12px; color:var(--sub);">${esc(teamName)}</span>
-        </div>
-      `;
-    }).join('');
+    const startRow = m.timeline.filter((item) => item.type === 'start').map(() => `
+      <div style="background:var(--card); padding:10px 14px; border-radius:8px; display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+        <span style="font-weight:700; color:var(--accent-la);">Match Started</span>
+        <span><i class="fa-solid fa-clock"></i> Live telemetry active</span>
+      </div>
+    `).join('');
+    const matchEvents = m.timeline.filter((item) => item.type !== 'start');
+    const groupedEvents = renderEventGroups(m, matchEvents, timelineEventRow, 'No goals or cards yet.');
 
     bodyHtml = `
       <div style="background:var(--card); padding:16px; border-radius:10px; text-align:center; margin-bottom:12px;">
-        <div style="font-size:12px; color:var(--sub);">Goal Scorers Summary</div>
-        <div style="font-size:13px; font-weight:700; color:var(--live); margin-top:4px;">${esc(m.scorers)}</div>
+        <div style="font-size:12px; color:var(--sub);">Goal Scorers</div>
+        <div style="font-size:13px; font-weight:700; color:var(--live); margin-top:4px; line-height:1.6;">${scorersGroupedHtml(m)}</div>
       </div>
-      <div style="display:flex; flex-direction:column; gap:10px;">${events}</div>
+      ${startRow}
+      <div style="display:flex; flex-direction:column; gap:12px;">${groupedEvents}</div>
     `;
   } else if (state.matchTab === 'lineup') {
     const allPlayers = m.players[state.lineupTeam];
@@ -1024,23 +1093,7 @@ function renderManageModal() {
   const playerNames = [...m.players.home, ...m.players.away].map((player) => player.name);
   const datalist = playerNames.map((name) => `<option value="${esc(name)}"></option>`).join('');
 
-  const eventRows = m.events.length
-    ? m.events.map((event) => {
-      const iconClass = event.type === 'goal' ? 'event-icon goal' : event.type === 'yellow' ? 'event-icon yellow' : 'event-icon red';
-      const icon = event.type === 'goal' ? 'fa-futbol' : 'fa-square';
-      const label = event.type === 'goal' ? 'Goal' : event.type === 'yellow' ? 'Yellow card' : 'Red card';
-      const teamName = event.team === 'home' ? m.home : m.away;
-
-      return `
-        <div class="event-row">
-          <span class="${iconClass}"><i class="fa-solid ${icon}"></i></span>
-          <div class="event-main">${esc(event.player)} <span class="event-meta">${label} · ${esc(teamName)}</span></div>
-          <span class="event-meta" style="color:var(--sub); font-size:12px;">${event.minute}'</span>
-          <button class="mini-btn danger" onclick="deleteEvent(${m.id}, ${event.id})" title="Remove event">Remove</button>
-        </div>
-      `;
-    }).join('')
-    : `<div style="text-align:center; color:var(--sub); font-size:12px; padding:14px;">No events added yet.</div>`;
+  const eventRows = renderEventGroups(m, m.events, manageEventRow, 'No goals or cards yet.');
 
   const deleteButton = isAdmin()
     ? `<button class="mini-btn danger" onclick="deleteMatch(${m.id})">Delete Match</button>`
@@ -1122,6 +1175,7 @@ async function handleAddEvent(event) {
     });
     state.manageMatch = match;
     renderManageModal();
+    await refreshActiveMatchDetail();
     await refreshLeagueSilently();
   } catch (error) {
     showManageError(error.message);
@@ -1137,6 +1191,7 @@ async function deleteEvent(matchId, eventId) {
     const { match } = await api(`/matches/${matchId}/events/${eventId}`, { method: 'DELETE' });
     state.manageMatch = match;
     renderManageModal();
+    await refreshActiveMatchDetail();
     await refreshLeagueSilently();
   } catch (error) {
     showManageError(error.message);
@@ -1151,6 +1206,7 @@ async function changeMatchStatus(status) {
     });
     state.manageMatch = match;
     renderManageModal();
+    await refreshActiveMatchDetail();
     await refreshLeagueSilently();
   } catch (error) {
     showManageError(error.message);
