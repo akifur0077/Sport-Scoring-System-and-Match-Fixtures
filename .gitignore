@@ -2,5 +2,7 @@ node_modules/
 data/*.db
 data/*.db-shm
 data/*.db-wal
+data/*.snapshot
+data/.foothub-snapshot-restored
 .env
 npm-debug.log*
