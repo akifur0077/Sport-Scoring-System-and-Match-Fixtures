@@ -521,6 +521,19 @@ app.post('/api/matches/:id/events', requireAuth, (req, res) => {
   try {
     insertMatchEvent.run(match.id, teamId, playerName, type, minute, req.user.id);
     if (type === 'goal') recalcScore(match.id);
+
+    /* A live match follows its clock to the newest event minute, then keeps ticking
+       from there. A 90th-minute event ends the match. */
+    if (match.status === 'live') {
+      const currentMinute = minuteFromLabel(match.time_label) ?? 1;
+      const syncedMinute = Math.max(currentMinute, Math.min(MAX_MATCH_MINUTE, minute));
+      if (syncedMinute >= MAX_MATCH_MINUTE) {
+        finishLiveMatch.run(match.id);
+      } else {
+        bumpClock.run(`${syncedMinute}'`, match.id);
+      }
+    }
+
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -714,9 +727,6 @@ function setSimulation(enabled) {
     .run('simulation_enabled', enabled ? 'true' : 'false');
 }
 
-const selectLiveMatches = db.prepare(
-  "SELECT * FROM matches WHERE status = 'live' AND created_by IS NULL"
-);
 const selectScorersForTeam = db.prepare(`
   SELECT * FROM players
   WHERE team_id = ? AND position IN ('FWD', 'MID')
@@ -730,35 +740,61 @@ const bumpStats = db.prepare(`
       on_target_away = on_target_away + ?
   WHERE match_id = ?
 `);
+const selectAllLiveMatches = db.prepare("SELECT * FROM matches WHERE status = 'live'");
 const bumpClock = db.prepare('UPDATE matches SET time_label = ? WHERE id = ?');
+const finishLiveMatch = db.prepare(
+  "UPDATE matches SET status = 'finished', time_label = 'FT', live_started_at = NULL WHERE id = ?"
+);
+const MAX_MATCH_MINUTE = 90;
+
+/** Returns the match minute from labels like "43'", or null for "FT"/kickoff times. */
+function minuteFromLabel(label) {
+  const match = /^(\d+)'?$/.exec(String(label || '').trim());
+  if (!match) return null;
+  const minute = Number(match[1]);
+  return minute >= 1 ? minute : null;
+}
 
 function simulateTick() {
   if (!simulationEnabled()) return;
 
   const updated = [];
-  for (const match of selectLiveMatches.all()) {
-    if (match.home_score + match.away_score >= 10) continue;
-    if (Math.random() >= 0.01) continue;
-
-    const homeScored = Math.random() > 0.5;
-    const teamId = homeScored ? match.home_team_id : match.away_team_id;
-    const scorer = selectScorersForTeam.get(teamId);
-    const minute = Math.min(90, Number(String(match.time_label).replace(/\D/g, '')) + 1 || 1);
+  for (const match of selectAllLiveMatches.all()) {
+    const current = minuteFromLabel(match.time_label) ?? 1;
+    const minute = Math.min(MAX_MATCH_MINUTE, current + 1);
 
     db.exec('BEGIN');
     try {
-      if (homeScored) {
-        db.prepare('UPDATE matches SET home_score = home_score + 1 WHERE id = ?').run(match.id);
+      if (minute >= MAX_MATCH_MINUTE) {
+        finishLiveMatch.run(match.id);
+        updated.push(match.id);
       } else {
-        db.prepare('UPDATE matches SET away_score = away_score + 1 WHERE id = ?').run(match.id);
+        // Only official demo matches receive simulated goals; user matches just get the clock.
+        if (match.created_by === null
+          && match.home_score + match.away_score < 10
+          && Math.random() < 0.01) {
+          const homeScored = Math.random() > 0.5;
+          const teamId = homeScored ? match.home_team_id : match.away_team_id;
+          const scorer = selectScorersForTeam.get(teamId);
+
+          if (homeScored) {
+            db.prepare('UPDATE matches SET home_score = home_score + 1 WHERE id = ?').run(match.id);
+          } else {
+            db.prepare('UPDATE matches SET away_score = away_score + 1 WHERE id = ?').run(match.id);
+          }
+          insertMatchEvent.run(
+            match.id, teamId, scorer ? scorer.name : 'Unknown', 'goal', minute, null
+          );
+          bumpStats.run(
+            homeScored ? 1 : 0, homeScored ? 1 : 0,
+            homeScored ? 0 : 1, homeScored ? 0 : 1, match.id
+          );
+        }
+
+        bumpClock.run(`${minute}'`, match.id);
+        updated.push(match.id);
       }
-      insertMatchEvent.run(
-        match.id, teamId, scorer ? scorer.name : 'Unknown', 'goal', minute, null
-      );
-      bumpStats.run(homeScored ? 1 : 0, homeScored ? 1 : 0, homeScored ? 0 : 1, homeScored ? 0 : 1, match.id);
-      bumpClock.run(`${minute}'`, match.id);
       db.exec('COMMIT');
-      updated.push(match.id);
     } catch (error) {
       db.exec('ROLLBACK');
       console.error('Simulation update failed:', error.message);

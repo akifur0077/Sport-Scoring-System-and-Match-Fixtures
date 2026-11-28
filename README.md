@@ -108,13 +108,19 @@ Open the **Meet the Team** tab in the header to see profile cards for the people
 - Delete your own account by confirming your password. Your created matches are removed too.
 - The admin account cannot be deleted.
 
-### Automatic match completion
+### Live clock and automatic completion
 
-Every **live** match automatically becomes **finished** after **90 minutes**. Its status changes
-to `FT` and it moves to the Finished section without any manual action.
+While the **live simulation** is on (it is on by default), the match clock advances by one minute
+every few seconds for **every live match**, not just the official demo ones. The current minute is
+shown on the card and in the open match detail, and it keeps updating while you watch.
 
-For testing, shorten the duration with the `MATCH_DURATION_MS` environment variable (for example,
-`MATCH_DURATION_MS=120000` for two minutes).
+- When the clock reaches **90'**, the match finishes automatically: status becomes **FT** and it
+  moves to the Finished section without any manual action.
+- Adding or editing an event moves the clock forward to that event's minute. For example, adding a
+  goal at **40'** jumps a live match from `1'` to `40'`, and the next tick continues from `41'`.
+  An event at `90'` finishes the match immediately.
+- If you switch the simulation off, `MATCH_DURATION_MS` still auto-finishes live matches after the
+  real-time duration. For testing, shorten it with `MATCH_DURATION_MS=120000` (two minutes).
 
 ---
 
@@ -127,8 +133,9 @@ Log in with the admin account to unlock the admin-only tools:
 - **View matches** — see a user's created fixtures across leagues, open one, or delete it.
 - **Manage any match** — edit events and change the status of official seeded fixtures too.
 - **Delete any match** — remove a user-created or official match from the match card actions.
-- **Live simulation toggle** — turn the demo live-scoring simulation on or off. While enabled,
-  official live matches can gain simulated goals every few seconds.
+- **Live simulation toggle** — turn the live clock/simulation on or off. While enabled, every live
+  match clock advances every few seconds, official demo matches can gain simulated goals, and all
+  live matches finish automatically at `90'`.
 - **Manage the Team** — add, edit or delete team profiles and their photos from the
   **Meet the Team** page.
 
@@ -328,17 +335,19 @@ real SMTP account.
 ২. `npm start` দিয়ে সার্ভার চালু করুন, তারপর <http://localhost:3000> খুলুন।
 ৩. উপরের লিগ ট্যাব থেকে La Liga, Premier League, Champions League, Bundesliga, Serie A,
    Ligue 1 বা World Cup 2026 বেছে নিন।
-৪. **All / Live / Upcoming / Finished** ফিল্টার দিয়ে ম্যাচ দেখুন; ম্যাচে ক্লিক করলে স্কোর,
-   গোল বা কার্ড যে দলের খেলোয়াড়ের হবে, তার নামের নিচে দেখাবে; হলুদ/লাল কার্ডের পাশে রঙিন ব্যাজ থাকবে।
+৪. **All / Live / Upcoming / Finished** ফিল্টার দিয়ে ম্যাচ দেখুন। গোল বা কার্ড যে দলের
+   খেলোয়াড়ের হবে, তার নামের নিচে দেখাবে; হলুদ/লাল কার্ডের পাশে রঙিন ব্যাজ থাকবে।
    ম্যাচে ক্লিক করলে স্কোর, ইভেন্ট, লাইনআপ ও পারফরম্যান্স রেটিং দেখা যাবে।
 ৫. অ্যাডমিন লগইন: `admin@foothub.com` / `admin123` — অ্যাডমিন যেকোনো ম্যাচ ম্যানেজ বা
    ডিলিট করতে পারে, Admin Panel-এ সব ইউজার দেখতে পারে এবং লাইভ সিমুলেশন চালু/বন্ধ করতে পারে।
 ৬. লগইন করা যেকোনো ইউজার নিজের ম্যাচ তৈরি করতে পারে — তারিখ, কিকঅফ সময়, ভেন্যু, রেফারি
    এবং Upcoming/Live স্ট্যাটাস দিয়ে। নতুন ম্যাচ Live বা Upcoming তালিকার সবার আগে আসে।
 ৭. নিজের ম্যাচে গোল, হলুদ ও লাল কার্ড (খেলোয়াড়ের নাম ও মিনিটসহ) যোগ বা মুছে ফেলা যায়;
-    ইভেন্টগুলো যথাযথ দলের নামের নিচে দেখা যায়।
-৮. প্রতিটি Live ম্যাচ **৯০ মিনিট** পর স্বয়ংক্রিয়ভাবে Finished হয়ে `FT` দেখায়।
-   টেস্টের জন্য `MATCH_DURATION_MS` দিয়ে সময় কমানো যায়।
+   ইভেন্টগুলো যথাযথ দলের নামের নিচে দেখা যায়।
+৮. লাইভ সিমুলেশন চালু থাকলে প্রতিটি Live ম্যাচের সময় কয়েক সেকেন্ড পর পর এক মিনিট করে বাড়ে।
+   ৪০ মিনিটে কোনো ইভেন্ট দিলে সময় স্বয়ংক্রিয়ভাবে `40'`-এ চলে যায় এবং পরবর্তী টিক থেকে `41'` শুরু হয়।
+   `90'`-এ পৌঁছালে ম্যাচ স্বয়ংক্রিয়ভাবে `FT` হয়ে যায়। সিমুলেশন বন্ধ থাকলে `MATCH_DURATION_MS`
+   দিয়ে রিয়েল টাইমে সময় কমানো যায়।
 ৯. রেজিস্ট্রেশনে নাম, ইমেইল, ফেভারিট ক্লাব (ড্রপডাউন) ও পাসওয়ার্ড দিতে হবে।
 ১০. পাসওয়ার্ড ভুলে গেলে **Forgot password?** থেকে ৬ ডিজিটের OTP নিয়ে পাসওয়ার্ড রিসেট করুন।
     SMTP সেট না থাকলে ডেমো কোড স্ক্রিনে ও সার্ভার কনসোলে দেখাবে।

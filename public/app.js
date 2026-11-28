@@ -165,10 +165,34 @@ function startPolling() {
       if (key !== state.leagueKey) return;
       state.leagues[key] = data;
       render();
+      await refreshActiveMatchSilently();
     } catch {
       /* transient network hiccup — next tick will retry */
     }
   }, 4000);
+}
+
+/* Keep the open match detail in sync with simulated clock/score changes.
+   Skip while the user is typing in a modal form so their input is not wiped. */
+async function refreshActiveMatchSilently() {
+  const modal = document.getElementById('matchModal');
+  if (!modal || !modal.classList.contains('open') || state.activeMatchId == null) return;
+
+  const focused = document.activeElement;
+  if (focused && modal.contains(focused)
+    && ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)) return;
+
+  const id = state.activeMatchId;
+  try {
+    const { match } = await api(`/matches/${id}`);
+    if (state.activeMatchId !== id || !modal.classList.contains('open')) return;
+    state.activeMatch = match;
+    document.getElementById('performanceTabBtn').style.display =
+      match.status === 'live' || match.status === 'finished' ? '' : 'none';
+    renderModalContent();
+  } catch {
+    /* keep showing the last known detail */
+  }
 }
 
 /* ── league / view switching ─────────────────────────────────── */
