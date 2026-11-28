@@ -139,7 +139,8 @@ function presentMatch(row, events = []) {
     createdByName: row.creator_name ?? null,
     scorers: goals.length
       ? toScorerText(events)
-      : row.status === 'upcoming' ? 'Match not started' : 'No goals yet'
+      : row.status === 'upcoming' ? 'Match not started' : 'No goals yet',
+    events: events.map((event) => presentEvent(event, row))
   };
 }
 

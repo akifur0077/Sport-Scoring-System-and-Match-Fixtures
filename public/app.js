@@ -82,12 +82,6 @@ function errorBlock(message) {
   `;
 }
 
-function scorersHtml(match) {
-  if (match.status === 'upcoming') return 'Starts soon';
-  if (!match.scorers || match.scorers === 'No goals yet') return 'No goals yet';
-  return `<i class="fa-solid fa-futbol"></i> ${esc(match.scorers)}`;
-}
-
 /* ── boot ────────────────────────────────────────────────────── */
 
 document.addEventListener('DOMContentLoaded', init);
@@ -298,7 +292,6 @@ function render() {
           const center = m.status === 'live' ? `
             <div class="score-box"><span class="score-num">${m.homeScore}</span><span class="score-sep">-</span><span class="score-num">${m.awayScore}</span></div>
             <div class="status-pill live"><div class="pulse-dot" style="width:5px; height:5px; background:var(--live);"></div> LIVE ${esc(m.time)}</div>
-            <div class="goal-scorers-mini">${scorersHtml(m)}</div>
           ` : m.status === 'upcoming' ? `
             <div class="match-time-text">${esc(m.time)}</div>
             <div class="status-pill upcoming">UPCOMING</div>
@@ -306,7 +299,6 @@ function render() {
           ` : `
             <div class="score-box"><span class="score-num" style="color:var(--fin);">${m.homeScore}</span><span class="score-sep">-</span><span class="score-num" style="color:var(--fin);">${m.awayScore}</span></div>
             <div class="status-pill finished">FT</div>
-            <div class="goal-scorers-mini">${scorersHtml(m)}</div>
           `;
 
           const actions = [];
@@ -332,12 +324,20 @@ function render() {
             <div class="match-card ${m.status}" onclick="openModal(${m.id})">
               <div class="team">
                 <div class="team-badge"><img src="${esc(m.homeLogo)}" alt="${esc(m.home)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><span style="display:none">${esc(m.home[0])}</span></div>
-                <div class="team-info"><div class="team-name">${esc(m.home)}</div><div class="team-record">Squad A</div></div>
+                <div class="team-info">
+                  <div class="team-name">${esc(m.home)}</div>
+                  <div class="team-record">Squad A</div>
+                  <div class="team-event-lines">${teamEventLinesHtml(m, 'home', 'No goals or cards yet')}</div>
+                </div>
               </div>
               <div class="match-center">${center}<div class="match-meta"><i class="fa-solid fa-location-dot"></i> ${esc(m.venue)}</div>${whenHtml}${ownerHtml}${actionsHtml}</div>
               <div class="team away">
                 <div class="team-badge"><img src="${esc(m.awayLogo)}" alt="${esc(m.away)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><span style="display:none">${esc(m.away[0])}</span></div>
-                <div class="team-info"><div class="team-name">${esc(m.away)}</div><div class="team-record">Squad B</div></div>
+                <div class="team-info">
+                  <div class="team-name">${esc(m.away)}</div>
+                  <div class="team-record">Squad B</div>
+                  <div class="team-event-lines">${teamEventLinesHtml(m, 'away', 'No goals or cards yet')}</div>
+                </div>
               </div>
             </div>
           `;
@@ -696,6 +696,63 @@ function eventBadge(type) {
   return '';
 }
 
+function matchEventsOf(match) {
+  if (Array.isArray(match.events)) return match.events;
+  return (match.timeline || []).filter((event) => event.type !== 'start');
+}
+
+function miniEventBadge(type) {
+  if (type === 'goal') return `<span class="event-badge goal" title="Goal"><i class="fa-solid fa-futbol"></i></span>`;
+  return eventBadge(type);
+}
+
+/* Compact scorer/card list shown directly under a team name. */
+function teamEventLinesHtml(match, side, emptyText = 'No events yet') {
+  const events = matchEventsOf(match).filter((event) => event.team === side);
+  if (!events.length) return `<div class="team-events-empty">${emptyText}</div>`;
+
+  return events.map((event) => `
+    <div class="team-event-line">
+      <span class="team-event-name">${esc(event.player)}</span>
+      ${miniEventBadge(event.type)}
+      <span class="team-event-minute">${event.minute}'</span>
+    </div>
+  `).join('');
+}
+
+/* Scoreboard-style header with each team's events beneath its own name. */
+function scoreboardHtml(match) {
+  const scoreText = match.status === 'upcoming'
+    ? (match.kickoffTime || match.time || '—')
+    : `${match.homeScore} - ${match.awayScore}`;
+  const statusText = match.status === 'live'
+    ? `LIVE ${match.time || ''}`.trim()
+    : match.status === 'finished' ? 'FT' : (match.kickoffTime ? `KO ${match.kickoffTime}` : 'UPCOMING');
+
+  return `
+    <div class="scoreboard">
+      <div class="scoreboard-side home">
+        <div class="scoreboard-team">
+          <img src="${esc(match.homeLogo)}" alt="" />
+          <span>${esc(match.home)}</span>
+        </div>
+        <div class="scoreboard-event-lines">${teamEventLinesHtml(match, 'home')}</div>
+      </div>
+      <div class="scoreboard-center">
+        <div class="scoreboard-score">${scoreText}</div>
+        <div class="scoreboard-status">${esc(statusText)}</div>
+      </div>
+      <div class="scoreboard-side away">
+        <div class="scoreboard-team">
+          <span>${esc(match.away)}</span>
+          <img src="${esc(match.awayLogo)}" alt="" />
+        </div>
+        <div class="scoreboard-event-lines">${teamEventLinesHtml(match, 'away')}</div>
+      </div>
+    </div>
+  `;
+}
+
 /* Shows each event directly below the name of the team it belongs to. */
 function renderEventGroups(match, events, renderRow, emptyText) {
   return [
@@ -742,7 +799,7 @@ function manageEventRow(event) {
 }
 
 function scorersGroupedHtml(match) {
-  const goals = match.timeline.filter((event) => event.type === 'goal');
+  const goals = matchEventsOf(match).filter((event) => event.type === 'goal');
   if (!goals.length) return esc(match.scorers);
   return ['home', 'away'].map((side) => {
     const teamName = side === 'home' ? match.home : match.away;
@@ -783,11 +840,8 @@ function renderModalContent() {
 
   if (state.matchTab === 'overview') {
     bodyHtml = `
-      <div style="text-align:center; margin-bottom:20px;">
-        <h2 style="font-size:36px; font-family:'Barlow Condensed';">${m.homeScore} - ${m.awayScore}</h2>
-        <div style="font-size:12px; color:var(--live); margin-bottom:6px; line-height:1.6;">${scorersGroupedHtml(m)}</div>
-        <p style="color:var(--sub); font-size:12px;"><i class="fa-solid fa-location-dot" style="color:var(--accent-la);"></i> Stadium: ${esc(m.venue)} | Referee: ${esc(m.referee)}</p>
-      </div>
+      ${scoreboardHtml(m)}
+      <p style="color:var(--sub); font-size:12px; text-align:center; margin:14px 0 20px;"><i class="fa-solid fa-location-dot" style="color:var(--accent-la);"></i> Stadium: ${esc(m.venue)} | Referee: ${esc(m.referee)}</p>
       <div style="background:var(--card); padding:16px; border-radius:10px; display:flex; justify-content:space-around; text-align:center;">
         <div><div style="font-size:12px; color:var(--sub);">Possession</div><div style="font-size:18px; font-weight:700;">${stats.possession[0]}% - ${stats.possession[1]}%</div></div>
         <div><div style="font-size:12px; color:var(--sub);">Total Shots</div><div style="font-size:18px; font-weight:700;">${stats.shots[0]} - ${stats.shots[1]}</div></div>
@@ -804,10 +858,7 @@ function renderModalContent() {
     const groupedEvents = renderEventGroups(m, matchEvents, timelineEventRow, 'No goals or cards yet.');
 
     bodyHtml = `
-      <div style="background:var(--card); padding:16px; border-radius:10px; text-align:center; margin-bottom:12px;">
-        <div style="font-size:12px; color:var(--sub);">Goal Scorers</div>
-        <div style="font-size:13px; font-weight:700; color:var(--live); margin-top:4px; line-height:1.6;">${scorersGroupedHtml(m)}</div>
-      </div>
+      ${scoreboardHtml(m)}
       ${startRow}
       <div style="display:flex; flex-direction:column; gap:12px;">${groupedEvents}</div>
     `;
