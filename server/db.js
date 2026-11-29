@@ -15,7 +15,14 @@ fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 const db = new DatabaseSync(DB_PATH);
 
-db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA busy_timeout = 10000;');
+try {
+  const mode = db.prepare('PRAGMA journal_mode').get().journal_mode;
+  if (String(mode).toLowerCase() !== 'wal') db.exec('PRAGMA journal_mode = WAL;');
+} catch (error) {
+  // A managed data directory may hold a brief lock; an existing WAL file is fine.
+  console.warn(`Could not set WAL journal mode: ${error.message}`);
+}
 db.exec('PRAGMA foreign_keys = ON;');
 db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
 
