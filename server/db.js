@@ -13,24 +13,6 @@ const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
-/* One-time restore of a bundled database snapshot. Deployments can carry a
-   copy of a development database so both instances start from identical data.
-   The marker lives beside the database and survives redeploys, so this runs
-   only once; delete the marker to restore from the bundle again. */
-function restoreBundledSnapshot() {
-  const snapshotPath = path.join(__dirname, '..', 'data', 'foothub.snapshot');
-  const markerPath = path.join(path.dirname(DB_PATH), '.foothub-snapshot-restored');
-  if (!fs.existsSync(snapshotPath) || fs.existsSync(markerPath)) return;
-
-  fs.copyFileSync(snapshotPath, DB_PATH);
-  fs.rmSync(`${DB_PATH}-wal`, { force: true });
-  fs.rmSync(`${DB_PATH}-shm`, { force: true });
-  fs.writeFileSync(markerPath, new Date().toISOString());
-  console.log(`Restored bundled database snapshot into ${DB_PATH}`);
-}
-
-restoreBundledSnapshot();
-
 const db = new DatabaseSync(DB_PATH);
 
 db.exec('PRAGMA journal_mode = WAL;');
@@ -91,6 +73,22 @@ migrate();
 
 // Created after migration so older databases have the column first.
 db.exec('CREATE INDEX IF NOT EXISTS idx_matches_owner ON matches(created_by)');
+
+/* One-time import of a bundled data snapshot. The live SQLite file itself is
+   left in place (Embarko adds bookkeeping tables to it), so this only replaces
+   rows. The marker lives in DATA_DIR and survives redeploys; remove it to
+   import the bundle again. */
+function importBundledData() {
+  const sqlPath = path.join(__dirname, '..', 'data', 'foothub-sync.sql');
+  const markerPath = path.join(path.dirname(DB_PATH), '.foothub-data-sync-v1');
+  if (!fs.existsSync(sqlPath) || fs.existsSync(markerPath)) return;
+
+  db.exec(fs.readFileSync(sqlPath, 'utf8'));
+  fs.writeFileSync(markerPath, new Date().toISOString());
+  console.log(`Imported bundled data snapshot into ${DB_PATH}`);
+}
+
+importBundledData();
 
 module.exports = db;
 module.exports.DB_PATH = DB_PATH;
